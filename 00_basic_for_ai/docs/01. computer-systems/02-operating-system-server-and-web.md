@@ -4,7 +4,7 @@ AI 서비스의 하드웨어, 웹 통신, 데이터·모델 생애주기와 운�
 
 ---
 
-## 03. Operating System and Process
+## 01. Operating System and Process
 
 ### Learning Goal
 
@@ -103,7 +103,7 @@ RAM 압박이 커지면 OS는 페이지를 스왑으로 내보낼 수 있다. �
 
 ---
 
-## 04. Server and Web Communication
+## 02. Server and Web Communication
 
 ### Learning Goal
 
@@ -204,7 +204,7 @@ API 서버는 상태를 외부 DB·캐시로 분리하면 수평 확장이 쉬�
 
 ---
 
-## 05. API, HTTP, DNS, TLS
+## 03. API, HTTP, DNS, TLS
 
 ### Learning Goal
 

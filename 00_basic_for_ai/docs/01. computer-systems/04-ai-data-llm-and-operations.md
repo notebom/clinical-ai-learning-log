@@ -4,7 +4,7 @@ AI 서비스의 하드웨어, 웹 통신, 데이터·모델 생애주기와 운�
 
 ---
 
-## 09. Data and Model Lifecycle
+## 01. Data and Model Lifecycle
 
 ### Learning Goal
 
@@ -140,7 +140,7 @@ AI 모델은 독립 파일이 아니라 데이터, 전처리, 학습 코드, 설
 
 ---
 
-## 10. LLM, RAG, and Vector Database
+## 02. LLM, RAG, and Vector Database
 
 ### Learning Goal
 
@@ -277,7 +277,7 @@ RAG는 LLM에게 문서를 다시 외우게 하는 방식이 아니라 필요한
 
 ---
 
-## 11. MLOps, Governance, and Cost
+## 03. MLOps, Governance, and Cost
 
 ### Learning Goal
 

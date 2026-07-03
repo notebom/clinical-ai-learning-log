@@ -4,7 +4,7 @@ AI 서비스의 하드웨어, 웹 통신, 데이터·모델 생애주기와 운�
 
 ---
 
-## 06. Performance: Latency and Throughput
+## 01. Performance: Latency and Throughput
 
 ### Learning Goal
 
@@ -117,7 +117,7 @@ AI 시스템에서는 GPU 유휴 비용과 대기 시간 사이의 균형이 특
 
 ---
 
-## 07. Cache, Queue, Batch, Stream
+## 02. Cache, Queue, Batch, Stream
 
 ### Learning Goal
 
@@ -232,7 +232,7 @@ Producer -> Queue -> Consumer/Worker -> Result
 
 ---
 
-## 08. Container, Cloud, Observability
+## 03. Container, Cloud, Observability
 
 ### Learning Goal
 
