@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오즈 · 우도비 · 오즈비</title>
+<style>
+:root{--bg:#ffffff;--card:#f5f4ef;--text:#1f1e1d;--muted:#6b6a65;--line:#d3d1c7;--strong:#888780;--acc:#534AB7;--dz:#D85A30;--nd:#378ADD;--empty:#e6e4dc}
+@media (prefers-color-scheme: dark){:root{--bg:#1f1e1d;--card:#2c2c2a;--text:#f1efe8;--muted:#b4b2a9;--line:#444441;--strong:#888780;--acc:#AFA9EC;--empty:#3a3a37}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+h2{font-size:18px;font-weight:500;margin:40px 0 4px;padding-top:16px;border-top:1px solid var(--line)}
+.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+nav a{font-size:13px;color:var(--text);text-decoration:none;border:1px solid var(--strong);border-radius:8px;padding:4px 10px}
+.ctrl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ctrl label{min-width:96px;font-size:14px;color:var(--muted)}
+.ctrl input[type=range]{flex:1;min-width:160px;accent-color:var(--acc)}
+.ctrl b{min-width:56px;text-align:right}
+.seg{display:inline-flex;border:1px solid var(--strong);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;background:transparent;color:var(--text);border:0;padding:5px 12px;cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--bg)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.m{background:var(--card);border-radius:8px;padding:10px 12px}
+.m p{margin:0}.l{font-size:12px;color:var(--muted)}.v{font-size:20px;font-weight:500}
+.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:260px}
+.dots span{aspect-ratio:1;border-radius:50%;background:var(--nd)}
+.dots span.d{background:var(--dz)}
+.row2{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:start}
+.cap{font-size:13px;color:var(--muted);margin:0 0 6px}
+.step{background:var(--card);border-radius:10px;padding:12px 14px;margin:8px 0}
+.step h3{font-size:14px;font-weight:500;margin:0 0 6px}
+.bar{display:flex;height:24px;border-radius:6px;overflow:hidden;background:var(--empty)}
+.bar div{display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;min-width:2px}
+.pass{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.arrow{text-align:center;color:var(--muted);font-size:13px;margin:2px 0}
+.formula{font-size:15px;text-align:center;background:var(--card);border-radius:10px;padding:12px;margin:10px 0}
+.formula b{font-weight:500}
+canvas{width:100%;height:260px;display:block}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media (max-width:640px){.row2,.grid2{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pass{grid-template-columns:90px minmax(0,1fr) 60px}}
+</style>
+</head>
+<body>
+<main>
+<h1>오즈 · 우도비 · 오즈비 한 번에 보기</h1>
+<p class="sub">슬라이더를 움직이며 세 개념이 어떻게 이어지는지 확인해 보세요. 주황 = 질환자(이벤트 있음), 파랑 = 비질환자.</p>
+<nav><a href="#s1">① 오즈</a><a href="#s2">② 우도비</a><a href="#s3">③ 오즈비</a></nav>
+
+<h2 id="s1">① 오즈 (odds) — "비질환자 1명당 질환자 몇 명?"</h2>
+<p class="sub">확률은 "전체 중 몇 명", 오즈는 "질환자 : 비질환자"의 비율입니다.</p>
+<div class="ctrl"><label for="p1">확률 p</label><input type="range" id="p1" min="1" max="99" step="1" value="20"><b id="p1v">20%</b></div>
+<div class="row2">
+<div><p class="cap">100명 중</p><div class="dots" id="g1"></div></div>
+<div>
+<div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0">
+<div class="m"><p class="l">확률 = 질환자 / 전체</p><p class="v" id="o1p">-</p></div>
+<div class="m"><p class="l">오즈 = 질환자 / 비질환자</p><p class="v" id="o1o" style="color:var(--dz)">-</p></div>
+</div>
+<p class="cap" id="o1t"></p>
+<p class="cap">확률(0~1)과 오즈(0~∞)의 관계 — 점 = 지금 값</p>
+<canvas id="c1" style="height:200px"></canvas>
+</div>
+</div>
+<p class="note">확률이 10% 이하로 작으면 오즈 ≈ 확률이지만, 50%를 넘어가면 오즈는 빠르게 커집니다. 확률은 1에 갇혀 있지만 오즈는 끝없이 커질 수 있어서, "몇 배"로 곱하는 계산에 쓸 수 있습니다.</p>
+
+<h2 id="s2">② 우도비 (LR) — 검사는 "필터"다</h2>
+<p class="sub">검사 결과는 질환자와 비질환자를 서로 다른 비율로 통과시키는 필터입니다. 그 통과율의 비가 우도비이고, 통과한 뒤의 오즈 = 통과 전 오즈 × 우도비입니다.</p>
+<div class="ctrl"><label for="pr">사전확률</label><input type="range" id="pr" min="0.5" max="60" step="0.5" value="2"><b id="prv">2%</b></div>
+<div class="ctrl"><label for="se">민감도</label><input type="range" id="se" min="0.5" max="0.99" step="0.01" value="0.85"><b id="sev">0.85</b></div>
+<div class="ctrl"><label for="sp">특이도</label><input type="range" id="sp" min="0.5" max="0.99" step="0.01" value="0.85"><b id="spv">0.85</b></div>
+<div class="ctrl"><label>검사 결과</label><span class="seg"><button id="rp" class="on">양성 (LR+)</button><button id="rn">음성 (LR−)</button></span></div>
+
+<div class="step"><h3>1. 검사 전 — 환자 1,000명</h3>
+<div class="bar"><div id="b1d" style="background:var(--dz)"></div><div id="b1n" style="background:var(--nd)"></div></div>
+<p class="cap" id="t1" style="margin:6px 0 0"></p></div>
+<p class="arrow">↓ 검사라는 필터를 통과 (<span id="rlab">양성</span> 결과가 나온 사람만 남김)</p>
+<div class="step"><h3>2. 각 집단의 통과율</h3>
+<div class="pass"><span>질환자 중</span><div class="bar"><div id="pd" style="background:var(--dz)"></div></div><b id="pdv"></b></div>
+<div class="pass"><span>비질환자 중</span><div class="bar"><div id="pn" style="background:var(--nd)"></div></div><b id="pnv"></b></div>
+<p class="cap" id="t2" style="margin:6px 0 0"></p></div>
+<p class="arrow">↓</p>
+<div class="step"><h3>3. 검사 후 — 통과한 사람들</h3>
+<div class="bar"><div id="b3d" style="background:var(--dz)"></div><div id="b3n" style="background:var(--nd)"></div></div>
+<p class="cap" id="t3" style="margin:6px 0 0"></p></div>
+<div class="formula" id="fm"></div>
+<div class="metrics">
+<div class="m"><p class="l">LR+ = 민감도 / (1 − 특이도)</p><p class="v" id="mlp">-</p></div>
+<div class="m"><p class="l">LR− = (1 − 민감도) / 특이도</p><p class="v" id="mln">-</p></div>
+<div class="m"><p class="l">사후확률</p><p class="v" id="mpo" style="color:var(--acc)">-</p></div>
+<div class="m"><p class="l">진단 오즈비 DOR = LR+ / LR−</p><p class="v" id="mdor">-</p></div>
+</div>
+<p class="cap">같은 우도비를 사전확률이 다른 곳에 쓰면? — 선 = 지금 LR, 점선 = LR 1 (정보 없음)</p>
+<canvas id="c2"></canvas>
+<p class="note">우도비는 바뀌지 않아도, 사전확률(병동 상황)에 따라 사후확률은 크게 달라집니다. 사전확률 슬라이더를 움직여 점이 곡선을 따라 움직이는 것을 확인해 보세요.</p>
+
+<h2 id="s3">③ 오즈비 (OR) — 두 집단의 오즈를 나눈 것</h2>
+<p class="sub">예: 젖산이 높은 환자군(A)과 정상인 환자군(B)의 패혈증 발생. 각 집단의 오즈를 구해 나누면 오즈비, 확률을 나누면 위험비(RR)입니다.</p>
+<div class="ctrl"><label for="pa">A군 발생률</label><input type="range" id="pa" min="1" max="95" step="1" value="10"><b id="pav">10%</b></div>
+<div class="ctrl"><label for="pb">B군 발생률</label><input type="range" id="pb" min="1" max="95" step="1" value="5"><b id="pbv">5%</b></div>
+<div class="grid2">
+<div><p class="cap" id="ca">A군 100명</p><div class="dots" id="ga"></div><p class="cap" id="oa" style="margin-top:6px"></p></div>
+<div><p class="cap" id="cb">B군 100명</p><div class="dots" id="gb"></div><p class="cap" id="ob" style="margin-top:6px"></p></div>
+</div>
+<div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="m"><p class="l">오즈비 OR = A군 오즈 / B군 오즈</p><p class="v" id="mor" style="color:var(--acc)">-</p></div>
+<div class="m"><p class="l">위험비 RR = A군 확률 / B군 확률</p><p class="v" id="mrr">-</p></div>
+</div>
+<p class="note" id="orn"></p>
+<p class="note">우도비와의 연결: ②의 진단 오즈비(DOR)도 같은 구조입니다. "검사 양성군에서 질환 오즈 ÷ 검사 음성군에서 질환 오즈"이며, LR+ / LR−와 같습니다. 로지스틱 회귀의 계수 β를 exp(β)로 바꾸면 이 오즈비가 됩니다.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f2=x=>isFinite(x)?(x>=100?x.toFixed(0):x>=10?x.toFixed(1):x<0.1?x.toFixed(3):x.toFixed(2)):'∞';
+const pc=x=>(x*100).toFixed(1)+'%';
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+function dots(el,k){if(!el.children.length)for(let i=0;i<100;i++)el.appendChild(document.createElement('span'));[...el.children].forEach((s,i)=>s.classList.toggle('d',i<k))}
+function setup(c){const r=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return{g,w,h}}
+const P={l:40,r:12,t:22,b:30};
+function axes(g,w,h,xl,yl,xt,yt){g.strokeStyle=css('--strong');g.lineWidth=1;g.beginPath();g.moveTo(P.l,P.t);g.lineTo(P.l,h-P.b);g.lineTo(w-P.r,h-P.b);g.stroke();g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign='center';xt.forEach(([v,s])=>g.fillText(s,P.l+v*(w-P.l-P.r),h-P.b+13));g.fillText(xl,(P.l+w-P.r)/2,h-3);g.textAlign='right';yt.forEach(([v,s])=>g.fillText(s,P.l-5,h-P.b-v*(h-P.t-P.b)+4));g.textAlign='left';g.fillText(yl,P.l+6,P.t+4)}
+
+function s1(){const p=+$('p1').value/100,k=Math.round(p*100),o=p/(1-p);$('p1v').textContent=k+'%';dots($('g1'),k);
+$('o1p').textContent=k+' / 100 = '+p.toFixed(2);$('o1o').textContent=k+' / '+(100-k)+' = '+f2(o);
+$('o1t').textContent=o>=1?'질환자 '+f2(o)+'명 : 비질환자 1명':'비질환자 '+(1/o).toFixed(1).replace(/\.0$/,'')+'명당 질환자 1명';
+const{g,w,h}=setup($('c1'));const ym=20,X=x=>P.l+x*(w-P.l-P.r),Y=y=>h-P.b-Math.min(y,ym)/ym*(h-P.t-P.b);
+axes(g,w,h,'확률 p','오즈',[[0,'0'],[0.5,'0.5'],[1,'1']],[[0,'0'],[0.5,'10'],[1,'20+']]);
+g.strokeStyle=css('--strong');g.setLineDash([4,4]);g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
+g.beginPath();for(let x=0;x<=0.953;x+=0.005){const q=[X(x),Y(x/(1-x))];x?g.lineTo(...q):g.moveTo(...q)}g.strokeStyle=css('--dz');g.lineWidth=2;g.stroke();
+g.fillStyle=css('--dz');g.beginPath();g.arc(X(p),Y(o),5,0,7);g.fill();g.fillStyle=css('--muted');g.textAlign='left';g.fillText('점선 = 확률 그대로',X(0.05),Y(1)-6)}
+
+let pos=true;
+function setBar(d,n,a,b){const t=a+b;d.style.width=(t?a/t*100:0)+'%';n.style.width=(t?b/t*100:0)+'%';d.textContent=t&&a/t>0.1?fmt(a)+'명':'';n.textContent=t&&b/t>0.1?fmt(b)+'명':''}
+function s2(){const p=+$('pr').value/100,se=+$('se').value,sp=+$('sp').value;$('prv').textContent=(+$('pr').value)+'%';$('sev').textContent=se.toFixed(2);$('spv').textContent=sp.toFixed(2);
+const D=1000*p,N=1000-D,rd=pos?se:1-se,rn=pos?1-sp:sp,lr=rd/rn,lrp=se/(1-sp),lrn=(1-se)/sp,o0=p/(1-p),o1=o0*lr,p1=o1/(1+o1);
+$('rlab').textContent=pos?'양성':'음성';
+setBar($('b1d'),$('b1n'),D,N);$('t1').textContent='질환자 '+fmt(D)+'명 : 비질환자 '+fmt(N)+'명 → 사전 오즈 = '+f2(o0);
+$('pd').style.width=rd*100+'%';$('pn').style.width=rn*100+'%';$('pdv').textContent=pc(rd);$('pnv').textContent=pc(rn);
+$('t2').textContent='우도비 = 질환자 통과율 ÷ 비질환자 통과율 = '+pc(rd)+' ÷ '+pc(rn)+' = '+f2(lr)+(lr>1?' → 질환자가 '+f2(lr)+'배 더 잘 통과':lr<1?' → 질환자가 덜 통과 (오즈가 줄어듦)':'');
+const TD=D*rd,TN=N*rn;setBar($('b3d'),$('b3n'),TD,TN);$('t3').textContent='질환자 '+fmt(TD)+'명 : 비질환자 '+fmt(TN)+'명 → 사후 오즈 = '+f2(o1)+' → 확률 '+pc(p1);
+$('fm').innerHTML='사전 오즈 <b>'+f2(o0)+'</b> × '+(pos?'LR+':'LR−')+' <b>'+f2(lr)+'</b> = 사후 오즈 <b>'+f2(o1)+'</b> → 사후확률 <b>'+pc(p1)+'</b>';
+$('mlp').textContent=f2(lrp);$('mln').textContent=f2(lrn);$('mpo').textContent=pc(p1);$('mdor').textContent=f2(lrp/lrn);
+const{g,w,h}=setup($('c2'));const X=x=>P.l+x*(w-P.l-P.r),Y=y=>h-P.b-y*(h-P.t-P.b);
+axes(g,w,h,'사전확률','사후확률',[[0,'0'],[0.5,'50%'],[1,'100%']],[[0,'0'],[0.5,'50%'],[1,'100%']]);
+g.strokeStyle=css('--strong');g.setLineDash([4,4]);g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
+g.beginPath();for(let x=0;x<=1.0001;x+=0.005){const o=x/(1-x+1e-12)*lr,y=o/(1+o);const q=[X(x),Y(y)];x?g.lineTo(...q):g.moveTo(...q)}g.strokeStyle=css('--acc');g.lineWidth=2.5;g.stroke();
+g.fillStyle=css('--acc');g.beginPath();g.arc(X(p),Y(p1),5,0,7);g.fill();
+g.fillStyle=css('--muted');g.textAlign='left';g.fillText('사전 '+pc(p)+' → 사후 '+pc(p1),Math.min(X(p)+8,w-150),Math.max(Y(p1)-8,P.t+10))}
+$('rp').onclick=()=>{pos=true;$('rp').classList.add('on');$('rn').classList.remove('on');s2()};
+$('rn').onclick=()=>{pos=false;$('rn').classList.add('on');$('rp').classList.remove('on');s2()};
+
+function s3(){const a=+$('pa').value/100,b=+$('pb').value/100,ka=Math.round(a*100),kb=Math.round(b*100);$('pav').textContent=ka+'%';$('pbv').textContent=kb+'%';dots($('ga'),ka);dots($('gb'),kb);
+const oa=a/(1-a),ob=b/(1-b),or=oa/ob,rr=a/b;
+$('ca').textContent='A군 (예: 젖산 높음) 100명';$('cb').textContent='B군 (예: 젖산 정상) 100명';
+$('oa').textContent='오즈 = '+ka+' / '+(100-ka)+' = '+f2(oa);$('ob').textContent='오즈 = '+kb+' / '+(100-kb)+' = '+f2(ob);
+$('mor').textContent=f2(oa)+' / '+f2(ob)+' = '+f2(or);$('mrr').textContent=ka+'% / '+kb+'% = '+f2(rr);
+const gap=Math.abs(or-rr)/rr;$('orn').textContent=gap<0.15?'두 집단 모두 발생률이 낮아서 OR ≈ RR입니다. 드문 사건에서는 "오즈비 = 몇 배 더 잘 생긴다"로 읽어도 크게 틀리지 않습니다.':'발생률이 높아지면 OR이 RR보다 훨씬 커집니다 (지금 OR '+f2(or)+' vs RR '+f2(rr)+'). 흔한 사건에서 오즈비를 "몇 배 더 위험하다"로 읽으면 과장됩니다.'}
+
+['p1'].forEach(i=>$(i).addEventListener('input',s1));['pr','se','sp'].forEach(i=>$(i).addEventListener('input',s2));['pa','pb'].forEach(i=>$(i).addEventListener('input',s3));
+window.addEventListener('resize',()=>{s1();s2()});s1();s2();s3();
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR 곡선 만들기</title>
+<style>
+:root{--bg:#ffffff;--card:#f5f4ef;--text:#1f1e1d;--muted:#6b6a65;--line:#d3d1c7;--strong:#888780;--acc:#0F6E56}
+@media (prefers-color-scheme: dark){:root{--bg:#1f1e1d;--card:#2c2c2a;--text:#f1efe8;--muted:#b4b2a9;--line:#444441;--strong:#888780;--acc:#5DCAA5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+.ctrl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ctrl label{min-width:72px;font-size:14px;color:var(--muted)}
+.ctrl input{flex:1;min-width:160px;accent-color:var(--acc)}
+.ctrl b{min-width:52px}
+button{font:inherit;font-size:14px;background:transparent;color:var(--text);border:1px solid var(--strong);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--card)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+.m{background:var(--card);border-radius:8px;padding:10px 12px}
+.m p{margin:0}.l{font-size:12px;color:var(--muted)}.v{font-size:20px;font-weight:500}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.cap{font-size:13px;color:var(--muted);margin:0 0 6px}
+canvas{width:100%;height:300px;display:block}
+.bar{display:flex;height:26px;border-radius:6px;overflow:hidden;background:var(--card);margin:4px 0 4px}
+.bar div{display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.note{font-size:13px;color:var(--muted);margin-top:12px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<h1>임계값을 움직이며 PR 곡선 만들기</h1>
+<p class="sub">ROC와 같은 모델, 같은 점수 분포입니다. 다른 점은 x축이 Recall(= TPR), y축이 Precision이라는 것. Precision은 "양성 판정을 받은 사람 중 진짜 양성 비율"이라서, 음성이 얼마나 많은지(유병률)에 크게 좌우됩니다.</p>
+
+<div class="ctrl">
+<label for="th">임계값</label>
+<input type="range" id="th" min="0" max="1" step="0.01" value="0.5">
+<b id="thv">0.50</b>
+<button id="play">1 → 0 재생</button>
+</div>
+<div class="ctrl">
+<label for="pv">양성 비율</label>
+<input type="range" id="pv" min="1" max="50" step="0.1" value="9.1">
+<b id="pvv">9.1%</b>
+<button id="reset">9.1%로</button>
+</div>
+
+<div class="metrics">
+<div class="m"><p class="l">Recall (민감도)</p><p class="v" id="mr" style="color:#D85A30">-</p></div>
+<div class="m"><p class="l">Precision (PPV)</p><p class="v" id="mp" style="color:var(--acc)">-</p></div>
+<div class="m"><p class="l">AUPRC (기준선)</p><p class="v" id="ma">-</p></div>
+<div class="m"><p class="l">AUROC (참고)</p><p class="v" id="mo">-</p></div>
+</div>
+
+<p class="cap">"양성" 판정을 받은 사람들 — 이 중 진짜 양성(TP)의 비율이 Precision</p>
+<div class="bar"><div id="btp" style="background:#D85A30"></div><div id="bfp" style="background:#378ADD"></div></div>
+<p class="cap" id="bcap" style="margin-bottom:16px"></p>
+
+<div class="grid">
+<div><p class="cap">점수 분포 (사람 수 기준) — 선 오른쪽은 "양성" 판정</p><canvas id="cd"></canvas></div>
+<div><p class="cap">PR 곡선 — 지금 임계값 = 점 하나</p><canvas id="cr"></canvas></div>
+</div>
+<div class="legend">
+<span><span class="sw" style="background:#378ADD"></span>실제 음성 10,000명 (선 오른쪽 = FP)</span>
+<span><span class="sw" style="background:#D85A30"></span>실제 양성 (선 오른쪽 = TP)</span>
+<span><span class="sw" style="background:var(--strong)"></span>점선 = 무작위 모델 기준선 (Precision = 양성 비율)</span>
+</div>
+<p class="note">해볼 것: ① 임계값을 1에서 내리면 Recall은 계속 오르지만, 파란 FP가 쏟아져 들어오면서 Precision이 떨어집니다. ② 양성 비율을 낮추면 같은 임계값에서도 FP 비중이 커져 PR 곡선과 AUPRC가 내려가지만, AUROC는 그대로입니다.</p>
+</main>
+<script>
+const MN=0.4,MP=0.7,SD=0.13,NEG='#378ADD',POS='#D85A30',NN=10000;
+const pdf=(x,m)=>Math.exp(-((x-m)**2)/(2*SD*SD))/(SD*Math.sqrt(2*Math.PI));
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+0.3275911*x);const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return s*y}
+const sf=(t,m)=>0.5*(1-erf((t-m)/(SD*Math.SQRT2)));
+const auroc=0.5*(1+erf((MP-MN)/(SD*2)));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $=id=>document.getElementById(id);
+const cd=$('cd'),cr=$('cr'),th=$('th'),pv=$('pv');
+const NP=()=>{const p=+pv.value/100;return NN*p/(1-p)};
+function prec(t,np){const tp=np*sf(t,MP),fp=NN*sf(t,MN);return tp+fp<1e-9?1:tp/(tp+fp)}
+function curve(np){const pts=[];for(let s=1.6;s>=-0.6;s-=0.004)pts.push([sf(s,MP),prec(s,np)]);return pts}
+function auprc(pts){let a=0;for(let i=1;i<pts.length;i++)a+=(pts[i][0]-pts[i-1][0])*(pts[i][1]+pts[i-1][1])/2;return a}
+function setup(c){const r=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return{g,w,h}}
+const P={l:34,r:10,t:10,b:30};
+function axes(g,w,h,xl,yl){g.strokeStyle=css('--strong');g.lineWidth=1;g.beginPath();g.moveTo(P.l,P.t);g.lineTo(P.l,h-P.b);g.lineTo(w-P.r,h-P.b);g.stroke();g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign='center';[0,0.5,1].forEach(v=>g.fillText(v,P.l+v*(w-P.l-P.r),h-P.b+13));g.fillText(xl,(P.l+w-P.r)/2,h-3);if(yl){g.textAlign='right';[0,0.5,1].forEach(v=>g.fillText(v,P.l-5,h-P.b-v*(h-P.t-P.b)+4))}}
+function drawDist(t,np){const{g,w,h}=setup(cd);const X=x=>P.l+x*(w-P.l-P.r),ym=Math.max(NN,np)*pdf(MN,MN)*1.08,Y=y=>h-P.b-y/ym*(h-P.t-P.b);axes(g,w,h,'모델 점수',false);
+[[MN,NEG,NN],[MP,POS,np]].forEach(([m,c,n])=>{g.beginPath();g.moveTo(X(t),Y(0));for(let x=t;x<=1.0001;x+=0.005)g.lineTo(X(x),Y(n*pdf(x,m)));g.lineTo(X(1),Y(0));g.closePath();g.fillStyle=c+'66';g.fill();g.beginPath();for(let x=0;x<=1.0001;x+=0.005){const p=[X(x),Y(n*pdf(x,m))];x?g.lineTo(...p):g.moveTo(...p)}g.strokeStyle=c;g.lineWidth=2;g.stroke()});
+g.strokeStyle=css('--text');g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(X(t),P.t);g.lineTo(X(t),h-P.b);g.stroke();g.setLineDash([]);
+g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign=t>0.5?'right':'left';g.fillText(t>0.5?'← 음성 판정':'양성 판정 →',X(t)+(t>0.5?-6:6),P.t+12)}
+function drawPR(t,np,pts){const{g,w,h}=setup(cr);const X=x=>P.l+x*(w-P.l-P.r),Y=y=>h-P.b-y*(h-P.t-P.b);axes(g,w,h,'Recall (민감도)',true);
+const base=np/(np+NN);g.strokeStyle=css('--strong');g.setLineDash([4,4]);g.beginPath();g.moveTo(X(0),Y(base));g.lineTo(X(1),Y(base));g.stroke();g.setLineDash([]);
+g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign='right';g.fillText('무작위 기준선 '+(base*100).toFixed(1)+'%',X(1)-2,Y(base)-5);
+const r0=sf(t,MP);const line=(f)=>{g.beginPath();let st=true;pts.forEach(p=>{if(f(p)){const q=[X(p[0]),Y(p[1])];st?g.moveTo(...q):g.lineTo(...q);st=false}})};
+line(()=>true);g.strokeStyle=css('--line');g.lineWidth=2;g.stroke();
+line(p=>p[0]<=r0+1e-9);g.strokeStyle=css('--acc');g.lineWidth=2.5;g.stroke();
+g.fillStyle=css('--acc');g.beginPath();g.arc(X(r0),Y(prec(t,np)),5,0,7);g.fill();
+g.fillStyle=css('--muted');g.textAlign='left';g.fillText('Precision',P.l+4,P.t+10)}
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+function upd(){const t=+th.value,np=NP();$('thv').textContent=t.toFixed(2);$('pvv').textContent=(+pv.value).toFixed(1)+'%';
+const tp=np*sf(t,MP),fp=NN*sf(t,MN),pr=prec(t,np),pts=curve(np),a=auprc(pts),base=np/(np+NN);
+$('mr').textContent=sf(t,MP).toFixed(2);$('mp').textContent=(tp+fp<0.5?'-':pr.toFixed(2));$('ma').textContent=a.toFixed(2)+' ('+base.toFixed(2)+')';$('mo').textContent=auroc.toFixed(2);
+const tot=tp+fp;$('btp').style.width=(tot>0?tp/tot*100:0)+'%';$('bfp').style.width=(tot>0?fp/tot*100:0)+'%';
+$('btp').textContent=tot>0&&tp/tot>0.12?'TP '+fmt(tp):'';$('bfp').textContent=tot>0&&fp/tot>0.12?'FP '+fmt(fp):'';
+$('bcap').textContent=tot<0.5?'아직 아무도 양성 판정을 받지 않았습니다.':'양성 판정 '+fmt(tot)+'명 = 진짜 양성 '+fmt(tp)+'명 + 오경보 '+fmt(fp)+'명 → Precision '+(pr*100).toFixed(1)+'% (실제 양성 '+fmt(np)+'명 중 '+fmt(tp)+'명을 찾음 → Recall '+(sf(t,MP)*100).toFixed(1)+'%)';
+drawDist(t,np);drawPR(t,np,pts)}
+th.addEventListener('input',upd);pv.addEventListener('input',upd);window.addEventListener('resize',upd);
+$('reset').onclick=()=>{pv.value=9.1;upd()};
+let anim=null;$('play').onclick=()=>{if(anim)cancelAnimationFrame(anim);let t=1;const st=()=>{th.value=t.toFixed(2);upd();t-=0.006;if(t>=0)anim=requestAnimationFrame(st);else anim=null};st()};
+upd();
+</script>
+</body>
+</html>

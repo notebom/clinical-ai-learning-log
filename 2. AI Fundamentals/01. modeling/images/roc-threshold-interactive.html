@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROC 곡선 만들기</title>
+<style>
+:root{--bg:#ffffff;--card:#f5f4ef;--text:#1f1e1d;--muted:#6b6a65;--line:#d3d1c7;--strong:#888780;--acc:#534AB7}
+@media (prefers-color-scheme: dark){:root{--bg:#1f1e1d;--card:#2c2c2a;--text:#f1efe8;--muted:#b4b2a9;--line:#444441;--strong:#888780;--acc:#AFA9EC}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+.ctrl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ctrl input{flex:1;min-width:160px;accent-color:var(--acc)}
+button{font:inherit;font-size:14px;background:transparent;color:var(--text);border:1px solid var(--strong);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--card)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.m{background:var(--card);border-radius:8px;padding:10px 12px}
+.m p{margin:0}.l{font-size:12px;color:var(--muted)}.v{font-size:20px;font-weight:500}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.cap{font-size:13px;color:var(--muted);margin:0 0 6px}
+canvas{width:100%;height:300px;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<h1>임계값을 움직이며 ROC 곡선 만들기</h1>
+<p class="sub">임계값보다 점수가 높으면 "양성" 판정. 선 오른쪽에 칠해진 면적이 TPR(주황)과 FPR(파랑)이고, 그 두 값이 ROC 위의 점 하나가 됩니다.</p>
+<div class="ctrl">
+<label for="th">임계값</label>
+<input type="range" id="th" min="0" max="1" step="0.01" value="0.5">
+<b id="thv" style="min-width:36px">0.50</b>
+<button id="play">1 → 0 재생</button>
+</div>
+<div class="metrics">
+<div class="m"><p class="l">TPR (민감도)</p><p class="v" id="mt" style="color:#D85A30">-</p></div>
+<div class="m"><p class="l">FPR (1 − 특이도)</p><p class="v" id="mf" style="color:#378ADD">-</p></div>
+<div class="m"><p class="l">특이도</p><p class="v" id="ms">-</p></div>
+<div class="m"><p class="l">AUROC</p><p class="v" id="ma">-</p></div>
+</div>
+<div class="grid">
+<div><p class="cap">모델 점수 분포 — 선 오른쪽은 "양성" 판정</p><canvas id="cd"></canvas></div>
+<div><p class="cap">ROC 곡선 — 지금 임계값 = 점 하나</p><canvas id="cr"></canvas></div>
+</div>
+<div class="legend">
+<span><span class="sw" style="background:#378ADD"></span>실제 음성 (선 오른쪽 칠한 부분 = FP)</span>
+<span><span class="sw" style="background:#D85A30"></span>실제 양성 (선 오른쪽 칠한 부분 = TP)</span>
+</div>
+</main>
+<script>
+const MN=0.4,MP=0.7,SD=0.13,NEG='#378ADD',POS='#D85A30';
+const pdf=(x,m)=>Math.exp(-((x-m)**2)/(2*SD*SD))/(SD*Math.sqrt(2*Math.PI));
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+0.3275911*x);const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return s*y}
+const sf=(t,m)=>0.5*(1-erf((t-m)/(SD*Math.SQRT2)));
+const auc=0.5*(1+erf((MP-MN)/(SD*2)));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const cd=document.getElementById('cd'),cr=document.getElementById('cr');
+function setup(c){const r=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return{g,w,h}}
+const P={l:34,r:10,t:10,b:30};
+function axes(g,w,h,xl,yl){g.strokeStyle=css('--strong');g.lineWidth=1;g.beginPath();g.moveTo(P.l,P.t);g.lineTo(P.l,h-P.b);g.lineTo(w-P.r,h-P.b);g.stroke();g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign='center';[0,0.5,1].forEach(v=>g.fillText(v,P.l+v*(w-P.l-P.r),h-P.b+13));g.fillText(xl,(P.l+w-P.r)/2,h-3);if(yl){g.textAlign='right';[0,0.5,1].forEach(v=>g.fillText(v,P.l-5,h-P.b-v*(h-P.t-P.b)+4))}}
+function drawDist(t){const{g,w,h}=setup(cd);const X=x=>P.l+x*(w-P.l-P.r),ym=pdf(MN,MN)*1.08,Y=y=>h-P.b-y/ym*(h-P.t-P.b);axes(g,w,h,'모델 점수',false);
+[[MN,NEG],[MP,POS]].forEach(([m,c])=>{g.beginPath();g.moveTo(X(t),Y(0));for(let x=t;x<=1.0001;x+=0.005)g.lineTo(X(x),Y(pdf(x,m)));g.lineTo(X(1),Y(0));g.closePath();g.fillStyle=c+'55';g.fill();g.beginPath();for(let x=0;x<=1.0001;x+=0.005){const p=[X(x),Y(pdf(x,m))];x?g.lineTo(...p):g.moveTo(...p)}g.strokeStyle=c;g.lineWidth=2;g.stroke()});
+g.strokeStyle=css('--text');g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(X(t),P.t);g.lineTo(X(t),h-P.b);g.stroke();g.setLineDash([]);
+g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign=t>0.5?'right':'left';g.fillText(t>0.5?'← 음성 판정':'양성 판정 →',X(t)+(t>0.5?-6:6),P.t+12)}
+function drawRoc(t){const{g,w,h}=setup(cr);const X=x=>P.l+x*(w-P.l-P.r),Y=y=>h-P.b-y*(h-P.t-P.b);axes(g,w,h,'FPR (1 − 특이도)',true);
+g.strokeStyle=css('--strong');g.setLineDash([4,4]);g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
+const path=(a,b)=>{g.beginPath();for(let s=a;s>=b-1e-9;s-=0.005){const p=[X(sf(s,MN)),Y(sf(s,MP))];s===a?g.moveTo(...p):g.lineTo(...p)}};
+path(1.2,-0.2);g.strokeStyle=css('--line');g.lineWidth=2;g.stroke();
+path(1.2,t);g.strokeStyle=css('--acc');g.lineWidth=2.5;g.stroke();
+const fx=sf(t,MN),ty=sf(t,MP);g.fillStyle=css('--acc');g.beginPath();g.arc(X(fx),Y(ty),5,0,7);g.fill();
+g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign='left';g.fillText('TPR',P.l+4,P.t+10);g.fillText('무작위 (0.5)',X(0.55),Y(0.45))}
+const th=document.getElementById('th');
+function upd(){const t=+th.value;thv.textContent=t.toFixed(2);const f=sf(t,MN),tp=sf(t,MP);mt.textContent=tp.toFixed(2);mf.textContent=f.toFixed(2);ms.textContent=(1-f).toFixed(2);ma.textContent=auc.toFixed(2);drawDist(t);drawRoc(t)}
+th.addEventListener('input',upd);window.addEventListener('resize',upd);
+let anim=null;document.getElementById('play').onclick=()=>{if(anim)cancelAnimationFrame(anim);let t=1;const st=()=>{th.value=t.toFixed(2);upd();t-=0.006;if(t>=0)anim=requestAnimationFrame(st);else anim=null};st()};
+upd();
+</script>
+</body>
+</html>

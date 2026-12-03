@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신뢰구간 시뮬레이션</title>
+<style>
+:root{--bg:#ffffff;--card:#f5f4ef;--text:#1f1e1d;--muted:#6b6a65;--line:#d3d1c7;--strong:#888780;--acc:#534AB7;--hit:#1D9E75;--miss:#E24B4A;--tgt:#BA7517}
+@media (prefers-color-scheme: dark){:root{--bg:#1f1e1d;--card:#2c2c2a;--text:#f1efe8;--muted:#b4b2a9;--line:#444441;--strong:#888780;--acc:#AFA9EC;--hit:#5DCAA5;--miss:#F09595;--tgt:#EF9F27}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+h2{font-size:18px;font-weight:500;margin:36px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+.ctrl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ctrl label{min-width:120px;font-size:14px;color:var(--muted)}
+.ctrl input[type=range]{flex:1;min-width:160px;accent-color:var(--acc)}
+.ctrl b{min-width:56px;text-align:right}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{font:inherit;font-size:14px;background:transparent;color:var(--text);border:1px solid var(--strong);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--card)}
+button.pri{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.m{background:var(--card);border-radius:8px;padding:10px 12px}
+.m p{margin:0}.l{font-size:12px;color:var(--muted)}.v{font-size:20px;font-weight:500}
+.cap{font-size:13px;color:var(--muted);margin:0 0 6px}
+canvas{width:100%;display:block}
+.last{background:var(--card);border-radius:10px;padding:12px 14px;margin:8px 0}
+.last h3{font-size:14px;font-weight:500;margin:0 0 6px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:14px;height:3px;margin-right:4px;vertical-align:middle}
+ol{padding-left:20px;margin:0}ol li{margin:6px 0;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--muted)}
+#modebox{border-left:0;}
+.seg{display:inline-flex;border:1px solid var(--strong);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button.on{background:var(--acc);color:var(--bg)}
+.box{background:var(--card);border-radius:10px;padding:12px 14px;margin:10px 0;font-size:14px}
+@media (max-width:640px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<h1>신뢰구간 시뮬레이션: 95%는 무엇의 95%인가?</h1>
+<p class="sub">진짜 탐지율(참값)을 정해 두고, 환자를 뽑아 신뢰구간을 계산하는 일을 여러 번 반복해 봅니다. 참값은 고정되어 있고, 매번 움직이는 것은 구간(L95~U95)입니다.</p>
+
+<div class="ctrl"><label>보는 시점</label><span class="seg"><button id="mg" class="on">신의 시점 (시뮬레이션)</button><button id="mr">현실 모드</button></span></div>
+<div class="box" id="modebox"></div>
+<div class="ctrl"><label for="tp" id="tpl">참값 (진짜 탐지율)</label><input type="range" id="tp" min="5" max="95" step="1" value="60"><b id="tpv">60%</b></div>
+<div class="ctrl"><label for="nn">한 번에 모으는 환자 수 n</label><input type="range" id="nn" min="5" max="200" step="1" value="30"><b id="nnv">30명</b></div>
+<div class="ctrl"><label for="tg">운영 목표 (비교용)</label><input type="range" id="tg" min="5" max="95" step="1" value="50"><b id="tgv">50%</b></div>
+<div class="btns">
+<button class="pri" id="b1">데이터 1번 모으기</button>
+<button id="b100">100번 반복</button>
+<button id="br">초기화</button>
+</div>
+
+<div class="last"><h3>가장 최근에 모은 데이터</h3><p class="cap" id="lt" style="margin:0">아직 데이터를 모으지 않았습니다. "데이터 1번 모으기"를 눌러 보세요.</p></div>
+
+<div class="metrics">
+<div class="m"><p class="l">만든 구간 수</p><p class="v" id="mc">0</p></div>
+<div class="m"><p class="l">참값을 포함한 구간</p><p class="v" id="mh" style="color:var(--hit)">-</p></div>
+<div class="m"><p class="l">참값을 놓친 구간</p><p class="v" id="mm" style="color:var(--miss)">-</p></div>
+<div class="m"><p class="l">평균 구간 폭 (U95 − L95)</p><p class="v" id="mw">-</p></div>
+</div>
+
+<p class="cap" id="cvcap">구간 하나 = 가로선 하나 (점 = 점추정치, 왼쪽 끝 = L95, 오른쪽 끝 = U95). 최근 100개까지 표시</p>
+<canvas id="cv" style="height:420px"></canvas>
+<div class="legend" id="lg">
+<span><span class="sw" style="background:var(--hit)"></span>참값을 포함한 구간</span>
+<span><span class="sw" style="background:var(--miss)"></span>참값을 놓친 구간</span>
+<span><span class="sw" style="background:var(--text)"></span>세로 실선 = 참값 (고정)</span>
+<span><span class="sw" style="background:var(--tgt)"></span>세로 점선 = 운영 목표</span>
+</div>
+
+<p class="cap" style="margin-top:12px">해볼 것: ① 100번 반복을 여러 번 눌러 보세요. 포함 비율이 95% 근처에 모입니다. ② 환자 수 n을 5명으로 줄이면 구간이 넓어지고, 200명으로 늘리면 좁아집니다. 그래도 포함 비율은 약 95%로 비슷합니다. ③ 참값을 90% 이상으로 올리면 점이 구간 가운데가 아니라 한쪽으로 치우칩니다.</p>
+
+<h2>"95%가 참값을 포함한다"를 하나씩 풀면</h2>
+<ol>
+<li><b>참값</b>: 알고 싶지만 모르는 고정된 숫자. 위 그림의 세로 실선입니다. 움직이지 않습니다.</li>
+<li><b>데이터를 모아 구간을 계산</b>: 현실에서는 표본 하나(예: 환자 30명)만 있습니다. 30명 중 20명 탐지 → 66.7%, Wilson 95% 구간 약 49~81%.</li>
+<li><b>같은 방식으로 다시 모으면</b>: 어떤 환자가 뽑히느냐는 운이라서 점추정치도 구간도 매번 흔들립니다. 다른 30명이면 16명 탐지 → 53.3% (약 36~70%)일 수도 있습니다.</li>
+<li><b>여러 번 반복하면</b>: 구간이 100개 생기고, 대부분은 참값을 감싸지만 운 나쁜 몇 개는 참값을 비켜 갑니다 (빨간 선).</li>
+<li><b>95%가 참값을 포함</b>: 95%는 <b>구간을 만드는 방법의 적중률</b>입니다. 이 방법으로 만들면 장기적으로 100번 중 약 95번 참값을 감쌉니다.</li>
+</ol>
+<div class="box"><b>고리 던지기 비유</b> — 말뚝(참값)은 박혀 있고, 우리는 고리(구간)를 던집니다. "95% 신뢰"는 100번 던지면 95번 걸리는 <b>던지는 사람의 실력</b>이지, 이미 던진 고리 하나가 걸렸을 확률이 아닙니다. 이미 계산한 구간은 참값을 포함하거나, 포함하지 않거나 둘 중 하나입니다. 실무에서는 "이 방법은 대체로 믿을 만하니, 참값은 아마 이 범위 어딘가"로 읽으면 충분합니다.</div>
+
+<h2>L95와 U95</h2>
+<p class="sub">이번에 모은 데이터로 계산한 95% 신뢰구간의 양 끝입니다. 고리 비유로는 이번에 던진 고리의 왼쪽 끝(L95, Lower)과 오른쪽 끝(U95, Upper)입니다.</p>
+<table>
+<tr><th>값</th><th>예시 (30명 중 20명)</th><th>읽는 법</th></tr>
+<tr><td>L95</td><td>49%</td><td>보수적으로 봐도 이 정도는 된다고 볼 수 있는 아래쪽 경계</td></tr>
+<tr><td>점추정치</td><td>66.7%</td><td>이번 표본에서 실제로 관측된 값</td></tr>
+<tr><td>U95</td><td>81%</td><td>좋게 봐줘도 이보다 높기는 어렵다고 보는 위쪽 경계</td></tr>
+</table>
+<p class="sub" style="margin-top:8px">L95·U95도 매번 다시 계산되는 숫자입니다. "구간이 움직인다"는 말은 이 두 숫자가 움직인다는 뜻이고, 참값은 그대로입니다.</p>
+<table>
+<tr><th>실무에서</th><th>보는 방법</th></tr>
+<tr><td>목표 달성 판단</td><td>점추정치가 아니라 <b>L95가 목표를 넘는지</b> 봅니다. 위 예시는 L95 49%라 "50% 이상"을 확신하기 어렵습니다. (그림의 주황 점선과 비교해 보세요.)</td></tr>
+<tr><td>불확실성 크기</td><td><b>U95 − L95(구간 폭)</b>이 넓을수록 표본의 운에 따라 결과가 크게 흔들립니다. 환자 7명이면 48.7~97.4%처럼 폭이 거의 50%p입니다.</td></tr>
+<tr><td>두 기간·모델 비교</td><td>한쪽의 U95가 다른 쪽의 L95보다 낮으면(전혀 겹치지 않으면) 차이가 꽤 확실합니다. 겹친다고 "차이 없음"은 아니며, 정식 비교는 검정으로 합니다.</td></tr>
+<tr><td>비대칭</td><td>점추정치가 구간 정가운데가 아닐 수 있습니다. 비율이 0%나 100%에 가까울수록 한쪽으로 치우칩니다 (예: 85.7%, 48.7~97.4%).</td></tr>
+</table>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const Z=1.959964;
+function wilson(k,n){const p=k/n,d=1+Z*Z/n,c=(p+Z*Z/(2*n))/d,h=Z*Math.sqrt(p*(1-p)/n+Z*Z/(4*n*n))/d;return[Math.max(0,c-h),Math.min(1,c+h)]}
+let runs=[],real=false;
+const MODE={g:'<b>신의 시점</b> — 참값을 내가 정해 두고(자연의 역할), 데이터를 여러 번 뽑아 구간을 만든 뒤 몇 번이나 참값을 감쌌는지 <b>채점</b>합니다. 현실에서는 불가능하지만, 신뢰구간 <b>방법</b>이 믿을 만한지 확인하려면 이렇게 참값을 아는 상황을 만들어야 합니다.',r:'<b>현실 모드</b> — 실제 분석가가 보는 화면입니다. 참값(세로 실선)은 보이지 않고, 데이터도 한 번만 모읍니다. 손에 쥐는 것은 <b>가로선 하나(L95~U95)</b>뿐이고, 이 선이 참값을 감쌌는지는 <b>알 수 없습니다</b>. 그래도 "이 방법은 100번 중 약 95번 맞는다"(신의 시점에서 확인한 성질)를 믿고 이 구간을 씁니다.'};
+const P=()=>+$('tp').value/100,N=()=>+$('nn').value,T=()=>+$('tg').value/100;
+function draw1(){const p=P(),n=N();let k=0;for(let i=0;i<n;i++)if(Math.random()<p)k++;const[l,u]=wilson(k,n);runs.push({k,n,l,u,e:k/n,hit:l<=p&&p<=u,p})}
+const pc=x=>(x*100).toFixed(1)+'%';
+function upd(){$('tpv').textContent=$('tp').value+'%';$('nnv').textContent=$('nn').value+'명';$('tgv').textContent=$('tg').value+'%';
+$('modebox').innerHTML=real?MODE.r:MODE.g;$('tp').style.visibility=real?'hidden':'visible';$('cv').style.height=real?'200px':'420px';$('mh').style.color=real?'var(--muted)':'var(--hit)';$('mm').style.color=real?'var(--muted)':'var(--miss)';$('tpv').textContent=real?'? (모름)':$('tp').value+'%';$('tpl').textContent=real?'참값 (실제로는 모름)':'참값 (진짜 탐지율)';
+$('b100').style.display=real?'none':'';$('b1').textContent=real?'데이터 모으기 (한 번뿐)':'데이터 1번 모으기';
+$('cvcap').textContent=real?'내가 가진 구간 하나 (점 = 점추정치, 왼쪽 끝 = L95, 오른쪽 끝 = U95). 참값이 어디 있는지는 보이지 않습니다':'구간 하나 = 가로선 하나 (점 = 점추정치, 왼쪽 끝 = L95, 오른쪽 끝 = U95). 최근 100개까지 표시';
+$('lg').innerHTML=real?'<span><span class="sw" style="background:var(--strong)"></span>내가 계산한 구간</span><span><span class="sw" style="background:var(--tgt)"></span>세로 점선 = 운영 목표</span>':'<span><span class="sw" style="background:var(--hit)"></span>참값을 포함한 구간</span><span><span class="sw" style="background:var(--miss)"></span>참값을 놓친 구간</span><span><span class="sw" style="background:var(--text)"></span>세로 실선 = 참값 (고정)</span><span><span class="sw" style="background:var(--tgt)"></span>세로 점선 = 운영 목표</span>';
+const c=runs.length,h=runs.filter(r=>r.hit).length;$('mc').textContent=c;
+$('mh').textContent=real?'알 수 없음':c?h+' ('+(h/c*100).toFixed(1)+'%)':'-';$('mm').textContent=real?'알 수 없음':c?(c-h)+' ('+((c-h)/c*100).toFixed(1)+'%)':'-';
+$('mw').textContent=c?((runs.reduce((a,r)=>a+r.u-r.l,0)/c)*100).toFixed(1)+'%p':'-';
+if(c){const r=runs[c-1],t=T();$('lt').innerHTML='환자 '+r.n+'명 중 '+r.k+'명 탐지 → 점추정치 <b>'+pc(r.e)+'</b>, <b>L95 '+pc(r.l)+'</b> ~ <b>U95 '+pc(r.u)+'</b> (폭 '+((r.u-r.l)*100).toFixed(1)+'%p) — '+(real?'이 구간이 참값을 감쌌는지는 알 수 없음':'참값 '+pc(r.p)+'을 '+(r.hit?'<span style="color:var(--hit)">포함함</span>':'<span style="color:var(--miss)">놓침</span>'))+'. 목표 '+pc(t)+' 대비: '+(r.l>t?'L95가 목표보다 높음 → 목표 달성을 꽤 확신할 수 있음':r.u<t?'U95가 목표보다 낮음 → 목표 미달이 꽤 확실함':'구간이 목표를 걸침 → 이 데이터만으로는 판단하기 어려움')}
+else $('lt').textContent='아직 데이터를 모으지 않았습니다. "데이터 1번 모으기"를 눌러 보세요.';
+draw()}
+function draw(){const c=$('cv'),r=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);
+const L=12,R=12,Tp=8,B=28,X=x=>L+x*(w-L-R);
+g.strokeStyle=css('--strong');g.lineWidth=1;g.beginPath();g.moveTo(L,h-B);g.lineTo(w-R,h-B);g.stroke();
+g.fillStyle=css('--muted');g.font='11px sans-serif';g.textAlign='center';for(let v=0;v<=1.0001;v+=0.1)g.fillText(Math.round(v*100)+'%',X(v),h-B+14);g.fillText('탐지율',w/2,h-2);
+const show=real?runs.slice(-1):runs.slice(-100),rh=real?Math.min(60,(h-Tp-B)):(h-Tp-B)/100;
+show.forEach((q,i)=>{const y=real?(h-B)/2:Tp+(i+0.5)*rh,last=i===show.length-1;g.strokeStyle=real?css('--strong'):q.hit?css('--hit'):css('--miss');g.lineWidth=last?3:Math.max(1,Math.min(2,rh*0.6));g.beginPath();g.moveTo(X(q.l),y);g.lineTo(X(q.u),y);g.stroke();g.fillStyle=g.strokeStyle;g.beginPath();g.arc(X(q.e),y,last?4:Math.max(1.2,Math.min(2.2,rh*0.45)),0,7);g.fill()});
+g.strokeStyle=css('--tgt');g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(X(T()),Tp);g.lineTo(X(T()),h-B);g.stroke();g.setLineDash([]);
+if(!real){g.strokeStyle=css('--text');g.lineWidth=2;g.beginPath();g.moveTo(X(P()),Tp);g.lineTo(X(P()),h-B);g.stroke()}
+if(real&&show.length){const q=show[0],y=(h-B)/2;g.fillStyle=css('--muted');g.font='12px sans-serif';g.textAlign='center';g.fillText('L95 '+pc(q.l),X(q.l),y-14);g.fillText('U95 '+pc(q.u),X(q.u),y-14);g.fillText('점추정치 '+pc(q.e),X(q.e),y+22);g.fillText('참값은 이 선 안에 있을까? → 알 수 없음',w/2,Tp+14)}
+if(!show.length){g.fillStyle=css('--muted');g.font='13px sans-serif';g.fillText('구간이 여기에 한 줄씩 쌓입니다',w/2,(h-B)/2)}}
+$('b1').onclick=()=>{if(real)runs=[];draw1();upd()};
+$('mg').onclick=()=>{real=false;$('mg').classList.add('on');$('mr').classList.remove('on');upd()};
+$('mr').onclick=()=>{real=true;$('mr').classList.add('on');$('mg').classList.remove('on');upd()};
+$('b100').onclick=()=>{for(let i=0;i<100;i++)draw1();upd()};
+$('br').onclick=()=>{runs=[];upd()};
+$('tp').addEventListener('input',()=>{runs=[];upd()});$('nn').addEventListener('input',()=>{runs=[];upd()});$('tg').addEventListener('input',upd);
+window.addEventListener('resize',draw);upd();
+</script>
+</body>
+</html>
